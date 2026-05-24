@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JOGO DAS FIGURAS GEOMÉTRICAS</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Arial', sans-serif;
+            background-color: #2c3e50;
+            background-image: 
+                radial-gradient(circle at 50% 50%, rgba(0,0,0,0.3) 0%, rgba(0,0,0,0.7) 100%),
+                url('https://www.transparenttextures.com/patterns/dark-wood.png');
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            text-transform: uppercase;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #header {
+            margin-top: 20px;
+            text-align: center;
+            z-index: 20;
+            pointer-events: none;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(5px);
+            border: 2px solid rgba(255, 215, 0, 0.3);
+        }
+
+        #header * {
+            pointer-events: auto;
+        }
+
+        h1 {
+            font-size: 2rem;
+            color: #ffd700;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        #target-display {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 10px #ffd700;
+            padding: 5px 30px;
+        }
+
+        #chests-area {
+            position: relative;
+            width: 100%;
+            flex-grow: 1;
+            z-index: 5;
+            perspective: 1200px;
+            pointer-events: auto; /* Garante que a área receba cliques */
+        }
+
+        .chest-container {
+            position: absolute;
+            width: 140px;
+            height: 110px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            user-select: none;
+            z-index: 10;
+            background-color: rgba(255, 255, 255, 0.01); /* Quase invisível mas sólido para cliques */
+        }
+
+        .chest {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+        }
+
+        /* Estilização baseada na imagem fornecida, mas feita em CSS */
+        .chest-lid, .chest-body {
+            background-color: #5d3a1a; /* Madeira escura */
+            background-image: linear-gradient(to bottom, transparent 20%, rgba(0,0,0,0.2) 20%, rgba(0,0,0,0.2) 25%, transparent 25%);
+            background-size: 100% 20px;
+            border: 6px solid #d4af37; /* Moldura dourada */
+            box-sizing: border-box;
+            pointer-events: none;
+        }
+
+        .chest-lid {
+            width: 100%;
+            height: 55%;
+            border-radius: 50px 50px 5px 5px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-origin: bottom;
+            box-shadow: inset 0 5px 15px rgba(0,0,0,0.5);
+        }
+
+        /* Tachinhas douradas (Studs) */
+        .chest-lid::before, .chest-lid::after, .chest-body::before, .chest-body::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background: #ffd700;
+            border-radius: 50%;
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .chest-lid::before { top: 15px; left: 15px; box-shadow: 0 25px 0 #ffd700, 100px 0 0 #ffd700, 100px 25px 0 #ffd700; }
+        
+        .chest-body {
+            width: 100%;
+            height: 55%;
+            border-radius: 0 0 10px 10px;
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            z-index: 3;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+
+        .chest-body::before { top: 10px; left: 10px; box-shadow: 0 25px 0 #ffd700, 110px 0 0 #ffd700, 110px 25px 0 #ffd700; }
+
+        .chest-lock {
+            width: 30px;
+            height: 35px;
+            background-color: #ffd700;
+            clip-path: polygon(0% 0%, 100% 0%, 100% 70%, 50% 100%, 0% 70%);
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 6;
+            transition: all 0.4s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .chest-lock::after {
+            content: '';
+            width: 8px;
+            height: 12px;
+            background: #2c3e50;
+            border-radius: 4px 4px 0 0;
+            clip-path: polygon(20% 0%, 80% 0%, 100% 100%, 0% 100%);
+        }
+
+        .chest.open .chest-lid {
+            transform: rotateX(-110deg) translateY(-10px);
+        }
+
+        .chest.open .chest-lock {
+            transform: translateX(-50%) translateY(-20px) rotateX(-110deg);
+            opacity: 0;
+        }
+
+        .shape-reveal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform: translate(-50%, -100%) scale(0);
+            width: 150px; /* Aumentado de 100px para 150px */
+            height: 150px; /* Aumentado de 100px para 150px */
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+        }
+
+        .shape-reveal.visible {
+            opacity: 1;
+            transform: translate(-50%, -85%) scale(1.5);
+            filter: drop-shadow(0 0 30px rgba(255, 215, 0, 1)) drop-shadow(0 0 10px white);
+        }
+
+        svg.shape {
+            width: 100%;
+            height: 100%;
+        }
+
+        #ui-overlay {
+            position: fixed;
+            bottom: 50px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            z-index: 100;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            cursor: pointer;
+            border: 3px solid #d4af37;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            transition: all 0.2s;
+            outline: none;
+        }
+
+        #pronto-btn {
+            background: linear-gradient(to bottom, #ffd700, #b8860b);
+            color: #3e2723;
+        }
+
+        #pronto-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #ffd700;
+        }
+
+        #next-btn {
+            background: linear-gradient(to bottom, #3498db, #2980b9);
+            color: white;
+            display: none;
+            border-color: #fff;
+        }
+
+        #next-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #3498db;
+        }
+
+        #win-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            color: #ffd700;
+            backdrop-filter: blur(10px);
+        }
+
+        #win-screen h2 {
+            font-size: 5rem;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px #ffd700;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .instruction {
+            position: absolute;
+            bottom: 10px;
+            font-size: 1rem;
+            color: #ffd700;
+            letter-spacing: 2px;
+            text-shadow: 1px 1px 2px black;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="header">
+            <h1>ENCONTRE A FIGURA:</h1>
+            <div id="target-display">---</div>
+        </div>
+
+        <div id="chests-area">
+            <div id="floating-shape" class="shape-reveal"></div>
+        </div>
+
+        <div id="ui-overlay">
+            <button id="pronto-btn">PRONTO</button>
+        </div>
+
+        <div class="instruction">CLIQUE DUPLO PARA ABRIR UM BAÚ</div>
+    </div>
+
+    <div id="win-screen">
+        <h2>PARABÉNS!</h2>
+        <button id="next-btn">PRÓXIMA FASE</button>
+    </div>
+
+    <script>
+        const SHAPES = [
+            { name: 'CÍRCULO', color: '#e74c3c', svg: '<circle cx="50" cy="50" r="40" fill="currentColor" />' },
+            { name: 'QUADRADO', color: '#3498db', svg: '<rect x="15" y="15" width="70" height="70" fill="currentColor" />' },
+            { name: 'TRIÂNGULO', color: '#2ecc71', svg: '<polygon points="50,15 90,85 10,85" fill="currentColor" />' },
+            { name: 'RETÂNGULO', color: '#f1c40f', svg: '<rect x="10" y="25" width="80" height="50" fill="currentColor" />' },
+            { name: 'LOSANGO', color: '#9b59b6', svg: '<polygon points="50,10 90,50 50,90 10,50" fill="currentColor" />' },
+            { name: 'PENTÁGONO', color: '#e67e22', svg: '<polygon points="50,10 90,40 75,90 25,90 10,40" fill="currentColor" />' },
+            { name: 'TRAPÉZIO', color: '#1abc9c', svg: '<polygon points="25,20 75,20 90,80 10,80" fill="currentColor" />' },
+            { name: 'OVAL', color: '#34495e', svg: '<ellipse cx="50" cy="50" rx="40" ry="25" fill="currentColor" />' }
+        ];
+
+        const TARGET_NAMES = ['CÍRCULO', 'QUADRADO', 'TRIÂNGULO', 'RETÂNGULO'];
+
+        let targetShape = null;
+        let selectedChest = null;
+        let audioCtx = null;
+
+        const chestsArea = document.getElementById('chests-area');
+        const targetDisplay = document.getElementById('target-display');
+        const prontoBtn = document.getElementById('pronto-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const uiOverlay = document.getElementById('ui-overlay');
+        const winScreen = document.getElementById('win-screen');
+        const floatingShape = document.getElementById('floating-shape');
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playErrorSound() {
+            initAudio();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.3);
+            
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function createChests() {
+            chestsArea.querySelectorAll('.chest-container').forEach((el) => el.remove());
+            hideFloatingShape();
+            const gameShapes = shuffle([...SHAPES]);
+            
+            // Generate 8 positions that don't overlap too much
+            const positions = [];
+            const rows = 2;
+            const cols = 4;
+            
+            for (let r = 0; r < rows; r++) {
+                for (let c = 0; c < cols; c++) {
+                    // Coordinates in % relative to chests-area
+                    const x = 5 + (c * 23) + (Math.random() * 2);
+                    const y = 10 + (r * 40) + (Math.random() * 5);
+                    positions.push({ x, y });
+                }
+            }
+            shuffle(positions);
+
+            gameShapes.forEach((shape, index) => {
+                const pos = positions[index];
+                const container = document.createElement('div');
+                container.className = 'chest-container';
+                container.style.left = `${pos.x}%`;
+                container.style.top = `${pos.y}%`;
+                
+                container.innerHTML = `
+                    <div class="chest" id="chest-${index}" data-shape="${shape.name}">
+                        <div class="chest-lid"></div>
+                        <div class="chest-body"></div>
+                        <div class="chest-lock"></div>
+                    </div>
+                `;
+
+                container.addEventListener('dblclick', () => {
+                    handleChestDblClick(container, shape);
+                });
+
+                // Fallback robusto para clique duplo
+                let clickCount = 0;
+                let clickTimer = null;
+                container.addEventListener('click', (e) => {
+                    e.stopPropagation(); // Impede que o clique suba para outros elementos
+                    
+                    // Feedback visual de clique
+                    container.style.transform = 'scale(0.95)';
+                    setTimeout(() => {
+                        container.style.transform = 'scale(1)';
+                    }, 100);
+
+                    clickCount++;
+                    if (clickCount === 1) {
+                        clickTimer = setTimeout(() => {
+                            clickCount = 0;
+                        }, 400);
+                    } else if (clickCount === 2) {
+                        clearTimeout(clickTimer);
+                        clickCount = 0;
+                        handleChestDblClick(container, shape);
+                    }
+                });
+                chestsArea.appendChild(container);
+            });
+        }
+
+        function handleChestDblClick(container, shape) {
+            const chest = container.querySelector('.chest');
+            
+            // If another chest is already open, close it
+            if (selectedChest && selectedChest !== chest) {
+                selectedChest.parentElement.style.zIndex = "10";
+                selectedChest.classList.remove('open');
+            }
+
+            if (!chest.classList.contains('open')) {
+                container.style.zIndex = "1000"; // Traz o container do baú aberto para a frente de tudo
+                chest.classList.add('open');
+                selectedChest = chest;
+                uiOverlay.style.display = 'flex';
+                showFloatingShape(container, shape);
+            }
+        }
+
+        function showFloatingShape(container, shape) {
+            const areaRect = chestsArea.getBoundingClientRect();
+            const chestRect = container.getBoundingClientRect();
+            const centerX = chestRect.left - areaRect.left + (chestRect.width / 2);
+            const topY = chestRect.top - areaRect.top;
+
+            floatingShape.innerHTML = `
+                <svg class="shape" viewBox="0 0 100 100" style="color: ${shape.color}">
+                    ${shape.svg}
+                </svg>
+            `;
+            floatingShape.style.left = `${centerX}px`;
+            floatingShape.style.top = `${topY}px`;
+            floatingShape.classList.remove('visible');
+            requestAnimationFrame(() => {
+                floatingShape.classList.add('visible');
+            });
+        }
+
+        function hideFloatingShape() {
+            floatingShape.classList.remove('visible');
+            floatingShape.innerHTML = '';
+        }
+
+        function checkResult() {
+            if (!selectedChest) return;
+
+            const revealedShapeName = selectedChest.getAttribute('data-shape');
+            
+            if (revealedShapeName === targetShape) {
+                showWin();
+            } else {
+                playErrorSound();
+                setTimeout(() => {
+                    if (selectedChest) {
+                        selectedChest.parentElement.style.zIndex = "10"; // Reseta o z-index ao fechar
+                        selectedChest.classList.remove('open');
+                        selectedChest = null;
+                    }
+                    uiOverlay.style.display = 'none';
+                    hideFloatingShape();
+                }, 500);
+            }
+        }
+
+        function showWin() {
+            winScreen.style.display = 'flex';
+            nextBtn.style.display = 'block';
+            uiOverlay.style.display = 'none';
+            hideFloatingShape();
+        }
+
+        function startGame() {
+            winScreen.style.display = 'none';
+            uiOverlay.style.display = 'none';
+            selectedChest = null;
+            hideFloatingShape();
+            
+            targetShape = TARGET_NAMES[Math.floor(Math.random() * TARGET_NAMES.length)];
+            targetDisplay.innerText = targetShape;
+            
+            createChests();
+        }
+
+        prontoBtn.addEventListener('click', checkResult);
+        nextBtn.addEventListener('click', startGame);
+
+        // Start game on load
+        window.onload = startGame;
+    </script>
+</body>
+</html>
